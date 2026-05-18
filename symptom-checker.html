@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediHelp – Symptom Checker</title>
+  <meta name="description" content="Check your symptoms to find possible health conditions and first aid guidance.">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="search.css">
+  <style>
+    .sc-hero {
+      background: linear-gradient(135deg, #2c5282 0%, #4299e1 100%);
+      padding: 60px 20px;
+      text-align: center;
+      color: white;
+    }
+    .sc-container {
+      max-width: 960px;
+      margin: 30px auto;
+      padding: 0 20px;
+    }
+    .sc-symptom-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 30px;
+    }
+    .sc-checkbox-label {
+      display: flex;
+      align-items: center;
+      background: #fff;
+      border: 2px solid #e2e8f0;
+      padding: 12px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.2s;
+      user-select: none;
+    }
+    .sc-checkbox-label:hover {
+      border-color: #4299e1;
+      background: #ebf8ff;
+    }
+    .sc-checkbox-label input {
+      margin-right: 10px;
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+    .sc-checkbox-label.selected {
+      background: #ebf8ff;
+      border-color: #4299e1;
+      color: #2b6cb0;
+    }
+    .sc-analyze-btn {
+      display: block;
+      width: 100%;
+      max-width: 400px;
+      margin: 0 auto 40px;
+      background: #2b6cb0;
+      color: white;
+      border: none;
+      padding: 16px 24px;
+      font-size: 18px;
+      font-weight: 700;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(43, 108, 176, 0.3);
+      transition: all 0.2s;
+    }
+    .sc-analyze-btn:hover {
+      background: #2c5282;
+      transform: translateY(-2px);
+    }
+    .sc-analyze-btn:disabled {
+      background: #a0aec0;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    .sc-section-title {
+      font-family: 'Poppins', sans-serif;
+      font-size: 24px;
+      color: #2d3748;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAVBAR (Reusing search styles) -->
+<nav class="s-navbar">
+  <a href="index.html" class="s-brand">
+    <img src="logo-new.png" alt="MediHelp Logo" class="s-logo">
+  </a>
+  <a href="index.html" class="s-back-btn">&#8592; Back to Home</a>
+</nav>
+
+<!-- HERO -->
+<section class="sc-hero">
+  <h1 class="s-hero-title">🧑‍⚕️ Interactive Symptom Checker</h1>
+  <p class="s-hero-sub">Select the symptoms you are experiencing to find potential conditions and guidance.</p>
+</section>
+
+<!-- DISCLAIMER -->
+<div class="s-disclaimer" style="max-width: 960px;">
+  ⚠️ <strong>Medical Disclaimer:</strong> This tool is for educational purposes only. It is NOT a diagnosis. Always consult a healthcare professional. In an emergency, call <strong>108 / 112</strong> immediately.
+</div>
+
+<div class="sc-container">
+  <h2 class="sc-section-title">Step 1: Select Your Symptoms</h2>
+  
+  <div class="sc-symptom-grid" id="symptomGrid">
+    <!-- Populated by JS -->
+  </div>
+
+  <button class="sc-analyze-btn" id="analyzeBtn" disabled>Analyze Symptoms</button>
+
+  <h2 class="sc-section-title" id="resultsTitle" style="display: none;">Step 2: Possible Matches</h2>
+  <div id="resultCards" class="s-results" style="margin: 0; max-width: 100%;"></div>
+  <div id="noResult" class="s-noresult" style="display: none;">
+    <p>We couldn't find an exact match for that combination. Try selecting fewer or more common symptoms, or use the <a href="search.html" style="color:#2b6cb0;">Search Page</a>.</p>
+  </div>
+</div>
+
+<footer class="s-footer">
+  <p>MediHelp &copy; 2025 &nbsp;|&nbsp; For emergencies call <strong>108 / 112</strong> &nbsp;|&nbsp; <a href="index.html">Back to Home</a></p>
+</footer>
+
+<script src="health-data.js"></script>
+<script>
+  // 1. Extract unique symptoms from our database
+  let allSymptoms = new Set();
+  healthData.forEach(item => {
+    if(item.symptoms && Array.isArray(item.symptoms)) {
+      item.symptoms.forEach(sym => {
+        // clean up symptom string for display (e.g. "High fever (above 101°F)" -> "High fever")
+        let clean = sym.split('(')[0].trim();
+        if(clean.length > 2) allSymptoms.add(clean.toLowerCase());
+      });
+    }
+  });
+
+  // Filter to a curated list of common ones to avoid UI clutter
+  const commonSymptoms = [
+    "fever", "headache", "cough", "nausea", "vomiting", "stomach pain", 
+    "fatigue", "dizziness", "chest pain", "shortness of breath", 
+    "sore throat", "diarrhea", "muscle ache", "chills", "sweating",
+    "rash", "weakness", "bleeding"
+  ];
+  
+  // Sort alphabetically and title case
+  const displaySymptoms = commonSymptoms.sort().map(s => s.charAt(0).toUpperCase() + s.slice(1));
+
+  // 2. Render Checkboxes
+  const grid = document.getElementById('symptomGrid');
+  displaySymptoms.forEach(sym => {
+    const label = document.createElement('label');
+    label.className = 'sc-checkbox-label';
+    label.innerHTML = `<input type="checkbox" value="${sym.toLowerCase()}"> ${sym}`;
+    
+    // Toggle active class
+    label.querySelector('input').addEventListener('change', (e) => {
+      if(e.target.checked) label.classList.add('selected');
+      else label.classList.remove('selected');
+      updateButtonState();
+    });
+    
+    grid.appendChild(label);
+  });
+
+  function updateButtonState() {
+    const checked = document.querySelectorAll('input[type="checkbox"]:checked');
+    document.getElementById('analyzeBtn').disabled = checked.length === 0;
+  }
+
+  // 3. Analyze logic
+  document.getElementById('analyzeBtn').addEventListener('click', () => {
+    const selected = Array.from(document.querySelectorAll('input[type="checkbox"]:checked')).map(i => i.value);
+    
+    // Score each condition based on how many selected symptoms it has
+    let scoredData = healthData.map(d => {
+      let score = 0;
+      let matchedSyms = [];
+      const dSyms = d.symptoms.map(s => s.toLowerCase());
+      
+      selected.forEach(sel => {
+        if(dSyms.some(ds => ds.includes(sel)) || d.keywords.some(k => k.includes(sel))) {
+          score++;
+          matchedSyms.push(sel);
+        }
+      });
+      return { ...d, score, matchedSyms };
+    });
+
+    // Filter out zero scores and sort by highest score
+    scoredData = scoredData.filter(d => d.score > 0).sort((a, b) => b.score - a.score);
+
+    // Only show top 5 results to avoid overwhelming user
+    const topResults = scoredData.slice(0, 5);
+    
+    renderResults(topResults);
+  });
+
+  // Reusing the render logic from search.html
+  function renderResults(data) {
+    document.getElementById('resultsTitle').style.display = 'block';
+    const container = document.getElementById('resultCards');
+    const noResult = document.getElementById('noResult');
+    
+    if (data.length === 0) { 
+      container.innerHTML = ''; 
+      noResult.style.display = 'block'; 
+      return; 
+    }
+    
+    noResult.style.display = 'none';
+    container.innerHTML = data.map(d => buildCard(d)).join('');
+    
+    // Setup toggle listeners
+    container.querySelectorAll('.s-section-toggle').forEach(h => {
+      h.addEventListener('click', () => h.nextElementSibling.classList.toggle('s-collapsed'));
+    });
+    
+    // Scroll to results
+    document.getElementById('resultsTitle').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function buildCard(d) {
+    const isEmerg = d.category === 'Emergency / Accidents';
+    const matchText = `<div style="font-size:13px; color:#2b6cb0; margin-bottom:10px;"><strong>✅ Matches your symptoms:</strong> ${d.matchedSyms.join(', ')}</div>`;
+    
+    return `
+    <div class="s-card ${isEmerg ? 's-card-emergency' : ''}" style="margin-bottom: 20px;">
+      <div class="s-card-header">
+        <div>
+          <span class="s-cat-label ${catClass(d.category)}">${categoryIcon(d.category)} ${d.category}</span>
+          <h2 class="s-card-title">${d.name}</h2>
+        </div>
+        ${isEmerg ? '<span class="s-emerg-badge">🚨 EMERGENCY</span>' : ''}
+      </div>
+      ${matchText}
+      <p class="s-card-desc">${d.description}</p>
+
+      ${section('🤒 All Symptoms', d.symptoms, 'blue')}
+      ${section('💊 Basic Care / First Aid', d.basicCare, 'green')}
+      ${section('🚨 Emergency Warning Signs', d.emergencySigns, 'red')}
+      ${section('🏥 When To See A Doctor', d.whenToSeeDoctor, 'purple')}
+
+      <div class="s-disclaimer-inline">
+        ⚠️ Not a diagnosis. Seek professional medical advice.
+      </div>
+    </div>`;
+  }
+
+  function section(title, items, color) {
+    if (!items || items.length === 0) return '';
+    return `<div class="s-section">
+      <h3 class="s-section-toggle s-color-${color}">${title} <span class="s-toggle-icon">▼</span></h3>
+      <ul class="s-section-list s-border-${color} s-collapsed">
+        ${items.map(i => `<li>${i}</li>`).join('')}
+      </ul>
+    </div>`;
+  }
+
+  function categoryIcon(cat) {
+    const icons = {'Common Diseases':'💊','Symptoms':'🤒','Emergency / Accidents':'🚨'};
+    return icons[cat] || '🏥';
+  }
+  function catClass(cat) {
+    const cls = {'Common Diseases':'s-cat-disease','Symptoms':'s-cat-symptom','Emergency / Accidents':'s-cat-emergency'};
+    return cls[cat] || '';
+  }
+</script>
+</body>
+</html>

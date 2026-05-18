@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediHelp – Health Search</title>
+  <meta name="description" content="Search health issues, symptoms, diseases and first aid guidance on MediHelp.">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="search.css">
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="s-navbar">
+  <a href="index.html" class="s-brand">
+    <img src="logo-new.png" alt="MediHelp Logo" class="s-logo">
+  </a>
+  <a href="index.html" class="s-back-btn">&#8592; Back to Home</a>
+</nav>
+
+<!-- HERO SEARCH -->
+<section class="s-hero">
+  <div class="s-hero-inner">
+    <h1 class="s-hero-title">🏥 Health Help &amp; First Aid Search</h1>
+    <p class="s-hero-sub">Search any disease, symptom, or emergency for instant guidance.</p>
+    <div class="s-search-wrap">
+      <span class="s-search-icon">🔍</span>
+      <input type="text" id="searchInput" class="s-search-input" placeholder="e.g. Fever, Headache, Burns, Snake bite..." autocomplete="off">
+      <button id="searchBtn" class="s-search-btn">Search</button>
+    </div>
+    <div class="s-suggestions" id="suggestions"></div>
+  </div>
+</section>
+
+<!-- CATEGORY FILTERS -->
+<section class="s-filters">
+  <button class="s-filter-btn active" data-cat="All">🩺 All</button>
+  <button class="s-filter-btn" data-cat="Common Diseases">💊 Common Diseases</button>
+  <button class="s-filter-btn" data-cat="Symptoms">🤒 Symptoms</button>
+  <button class="s-filter-btn" data-cat="Emergency / Accidents">🚨 Emergency / Accidents</button>
+</section>
+
+<!-- DISCLAIMER -->
+<div class="s-disclaimer">
+  ⚠️ <strong>Medical Disclaimer:</strong> This information is for general awareness only. It is not a replacement for professional medical advice. In emergencies, contact a doctor or emergency services immediately (<strong>108 / 112</strong>).
+</div>
+
+<!-- EMERGENCY ALERT -->
+<div class="s-emergency-alert" id="emergencyAlert" style="display:none;">
+  🚨 <strong>EMERGENCY DETECTED:</strong> This may be an emergency. Please contact emergency medical services <strong>immediately (108 / 112)</strong>. Do NOT delay!
+</div>
+
+<!-- RESULTS -->
+<section class="s-results" id="results">
+  <div class="s-landing" id="landingMsg">
+    <div class="s-landing-grid">
+      <div class="s-quick-card" onclick="doSearch('Fever')">🌡️ Fever</div>
+      <div class="s-quick-card" onclick="doSearch('Headache')">🤕 Headache</div>
+      <div class="s-quick-card" onclick="doSearch('Cough')">😷 Cough</div>
+      <div class="s-quick-card" onclick="doSearch('Diarrhea')">🚻 Diarrhea</div>
+      <div class="s-quick-card" onclick="doSearch('Burns')">🔥 Burns</div>
+      <div class="s-quick-card" onclick="doSearch('Bleeding')">🩸 Bleeding</div>
+      <div class="s-quick-card" onclick="doSearch('Heart Attack')">❤️ Heart Attack</div>
+      <div class="s-quick-card" onclick="doSearch('Snake Bite')">🐍 Snake Bite</div>
+      <div class="s-quick-card" onclick="doSearch('Fracture')">🦴 Fracture</div>
+      <div class="s-quick-card" onclick="doSearch('Asthma')">💨 Asthma</div>
+      <div class="s-quick-card" onclick="doSearch('Dengue')">🦟 Dengue</div>
+      <div class="s-quick-card" onclick="doSearch('Dehydration')">💧 Dehydration</div>
+    </div>
+  </div>
+  <div id="resultCards"></div>
+  <div id="noResult" style="display:none;" class="s-noresult">
+    <p>😕 No results found for your search. Try a different keyword like <em>fever, headache, burns, bleeding</em>.</p>
+  </div>
+</section>
+
+<footer class="s-footer">
+  <p>MediHelp &copy; 2025 &nbsp;|&nbsp; For emergencies call <strong>108 / 112</strong> &nbsp;|&nbsp; <a href="index.html">Back to Home</a></p>
+</footer>
+
+<script src="health-data.js"></script>
+<script>
+const EMERGENCY_KEYWORDS = ['chest pain','not breathing','unconscious','heavy bleeding','cannot breathe','choking','stroke','heart attack','severe accident','no pulse','severe burn','electrocution','snake bite','snake venom'];
+
+const filterBtns = document.querySelectorAll('.s-filter-btn');
+let activeCategory = 'All';
+let lastResults = [];
+
+filterBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    filterBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeCategory = btn.dataset.cat;
+    if (lastResults.length > 0) renderCards(lastResults.filter(d => activeCategory === 'All' || d.category === activeCategory));
+    else if (activeCategory !== 'All') {
+      const filtered = healthData.filter(d => d.category === activeCategory);
+      renderCards(filtered);
+      document.getElementById('landingMsg').style.display = 'none';
+    } else {
+      document.getElementById('landingMsg').style.display = 'block';
+      document.getElementById('resultCards').innerHTML = '';
+      document.getElementById('noResult').style.display = 'none';
+    }
+  });
+});
+
+document.getElementById('searchBtn').addEventListener('click', () => {
+  doSearch(document.getElementById('searchInput').value.trim());
+});
+document.getElementById('searchInput').addEventListener('keyup', e => {
+  if (e.key === 'Enter') doSearch(document.getElementById('searchInput').value.trim());
+  showSuggestions(e.target.value.trim());
+});
+document.getElementById('searchInput').addEventListener('input', e => showSuggestions(e.target.value.trim()));
+document.addEventListener('click', e => { if (!e.target.closest('.s-search-wrap')) document.getElementById('suggestions').innerHTML = ''; });
+
+function showSuggestions(q) {
+  const box = document.getElementById('suggestions');
+  if (!q || q.length < 2) { box.innerHTML = ''; return; }
+  const matches = healthData.filter(d => d.name.toLowerCase().includes(q.toLowerCase()) || d.keywords.some(k => k.includes(q.toLowerCase()))).slice(0, 6);
+  box.innerHTML = matches.map(d => `<div class="s-suggestion-item" onclick="doSearch('${d.name}')">${categoryIcon(d.category)} ${d.name} <span class="s-cat-badge">${d.category}</span></div>`).join('');
+}
+
+function doSearch(q) {
+  document.getElementById('searchInput').value = q;
+  document.getElementById('suggestions').innerHTML = '';
+  if (!q) return;
+  const ql = q.toLowerCase();
+  document.getElementById('landingMsg').style.display = 'none';
+  // Emergency detection
+  const isEmergency = EMERGENCY_KEYWORDS.some(k => ql.includes(k));
+  document.getElementById('emergencyAlert').style.display = isEmergency ? 'block' : 'none';
+  // Search
+  const results = healthData.filter(d => {
+    const matchName = d.name.toLowerCase().includes(ql);
+    const matchKey = d.keywords.some(k => k.includes(ql));
+    const matchSym = d.symptoms.some(s => s.toLowerCase().includes(ql));
+    return matchName || matchKey || matchSym;
+  });
+  lastResults = results;
+  const filtered = activeCategory === 'All' ? results : results.filter(d => d.category === activeCategory);
+  renderCards(filtered);
+}
+
+function renderCards(data) {
+  const container = document.getElementById('resultCards');
+  const noResult = document.getElementById('noResult');
+  if (data.length === 0) { container.innerHTML = ''; noResult.style.display = 'block'; return; }
+  noResult.style.display = 'none';
+  container.innerHTML = data.map(d => buildCard(d)).join('');
+  container.querySelectorAll('.s-section-toggle').forEach(h => {
+    h.addEventListener('click', () => h.nextElementSibling.classList.toggle('s-collapsed'));
+  });
+}
+
+function buildCard(d) {
+  const isEmerg = d.category === 'Emergency / Accidents';
+  return `
+  <div class="s-card ${isEmerg ? 's-card-emergency' : ''}">
+    <div class="s-card-header">
+      <div>
+        <span class="s-cat-label ${catClass(d.category)}">${categoryIcon(d.category)} ${d.category}</span>
+        <h2 class="s-card-title">${d.name}</h2>
+      </div>
+      ${isEmerg ? '<span class="s-emerg-badge">🚨 EMERGENCY</span>' : ''}
+    </div>
+    <p class="s-card-desc">${d.description}</p>
+
+    ${section('🤒 Symptoms', d.symptoms, 'blue')}
+    ${section('💊 Basic Care / First Aid', d.basicCare, 'green')}
+    ${section('🚫 What NOT To Do', d.doNotDo, 'orange')}
+    ${section('🚨 Emergency Warning Signs', d.emergencySigns, 'red')}
+    ${section('🏥 When To See A Doctor', d.whenToSeeDoctor, 'purple')}
+    ${section('🛡️ Prevention', d.prevention, 'teal')}
+
+    <div class="s-medicine-note">
+      💊 <strong>Medicines:</strong> Always consult a qualified doctor before taking any medication.
+    </div>
+    <div class="s-disclaimer-inline">
+      ⚠️ This information is for general awareness only. It is not a replacement for professional medical advice.
+    </div>
+  </div>`;
+}
+
+function section(title, items, color) {
+  if (!items || items.length === 0) return '';
+  return `<div class="s-section">
+    <h3 class="s-section-toggle s-color-${color}">${title} <span class="s-toggle-icon">▼</span></h3>
+    <ul class="s-section-list s-border-${color}">
+      ${items.map(i => `<li>${i}</li>`).join('')}
+    </ul>
+  </div>`;
+}
+
+function categoryIcon(cat) {
+  const icons = {'Common Diseases':'💊','Symptoms':'🤒','Emergency / Accidents':'🚨','First Aid':'🩹'};
+  return icons[cat] || '🏥';
+}
+function catClass(cat) {
+  const cls = {'Common Diseases':'s-cat-disease','Symptoms':'s-cat-symptom','Emergency / Accidents':'s-cat-emergency'};
+  return cls[cat] || '';
+}
+
+// Load from URL param
+const urlQ = new URLSearchParams(window.location.search).get('q');
+if (urlQ) doSearch(urlQ);
+</script>
+</body>
+</html>
